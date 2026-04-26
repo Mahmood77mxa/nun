@@ -1,0 +1,116 @@
+            <!-- ===== MODULE: PURCHASING / SUPPLIER DEBT ===== -->
+            <section id="purchasing-module" class="view">
+                <div class="module-app-header">
+                    <button class="back-btn" onclick="goHome()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        <span>Back</span>
+                    </button>
+                    <h2><i class="fa-solid fa-truck-fast" style="margin-right:.5rem;color:#10b981;"></i>Purchasing (Supplier Debt)</h2>
+                </div>
+
+                <!-- Contracts View -->
+                <div id="purchasing-contracts-view">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                        <h3 style="margin:0;font-size:1rem;color:var(--text-secondary);">Supplier Contracts</h3>
+                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('new-purchasing-panel').classList.toggle('hidden')">
+                            <i class="fa-solid fa-plus"></i> New Contract
+                        </button>
+                    </div>
+                    <div id="new-purchasing-panel" class="card glass-card hidden" style="margin-bottom:1.5rem;">
+                        <div style="padding:1.25rem 1.5rem;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
+                            <h3 style="margin:0;font-size:1rem;"><i class="fa-solid fa-file-contract"></i> New Supplier Contract</h3>
+                            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('new-purchasing-panel').classList.add('hidden')"><i class="fa-solid fa-times"></i></button>
+                        </div>
+                        <form id="new-purchasing-form" class="data-form" onsubmit="event.preventDefault();PurchasingModule.saveContract();">
+                            <div class="form-grid">
+                                <div class="form-group"><label><i class="fa-solid fa-building"></i> Supplier Company *</label><input type="text" id="np-company" placeholder="e.g. Mass Cement Factory" required autocomplete="off"></div>
+                                <div class="form-group"><label><i class="fa-solid fa-hard-hat"></i> Project/Material Name</label><input type="text" id="np-project" placeholder="e.g. Cement Supply"></div>
+                                <div class="form-group"><label><i class="fa-solid fa-calendar-day"></i> Start Date</label><input type="date" id="np-start-date"></div>
+                                <div class="form-group">
+                                    <label><i class="fa-solid fa-money-bill-wave"></i> Monthly Purchase Amount *</label>
+                                    <div class="price-currency-row">
+                                        <input type="number" id="np-monthly-amount" step="0.01" min="0" placeholder="e.g. 10000" required>
+                                        <select id="np-currency" class="currency-select"><option value="USD">$ USD</option><option value="IQD">IQD ع.د</option></select>
+                                    </div>
+                                </div>
+                                <div class="form-group"><label>Exchange Rate (Optional)</label><input type="number" id="np-exchange-rate" step="0.01" min="1" placeholder="e.g. 1480"></div>
+                                <div class="form-group"><label><i class="fa-solid fa-piggy-bank"></i> We Withhold % <small style="opacity:.6">(kept as debt to them)</small></label><input type="number" id="np-save-pct" step="0.01" min="0" max="100" value="30" oninput="PurchasingModule.calcContractSplit()"></div>
+                                <div class="form-group"><label><i class="fa-solid fa-hand-holding-dollar"></i> We Pay Upfront %</label><input type="number" id="np-payable-pct" step="0.01" readonly style="background:var(--bg-color);cursor:not-allowed;" value="70"></div>
+                                <div class="form-group"><label><i class="fa-solid fa-note-sticky"></i> Note (Optional)</label><input type="text" id="np-note" placeholder="Optional description"></div>
+                            </div>
+                            <div class="form-actions"><div></div><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Create Contract</button></div>
+                        </form>
+                    </div>
+                    <div id="purchasing-contracts-list"></div>
+                </div>
+
+                <!-- Contract Detail View -->
+                <div id="purchasing-detail-view" class="hidden">
+                    <div class="contraction-detail-header glass-card" style="margin-bottom:1rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;">
+                            <div>
+                                <button class="btn btn-secondary btn-sm" onclick="PurchasingModule.backToContracts()" style="margin-bottom:.75rem;"><i class="fa-solid fa-arrow-left"></i> All Contracts</button>
+                                <h2 id="pc-detail-company" style="margin:0;font-size:1.25rem;"></h2>
+                                <p id="pc-detail-project" style="color:var(--text-secondary);margin:.25rem 0 0;font-size:.9rem;"></p>
+                                <span id="pc-detail-split" style="font-size:.8rem;color:var(--accent-color);font-weight:600;"></span>
+                            </div>
+                            <div style="display:flex;gap:.5rem;">
+                                <button class="btn btn-secondary btn-sm" onclick="PurchasingModule.printReport()"><i class="fa-solid fa-print"></i> Print Report</button>
+                            </div>
+                        </div>
+                        <div class="contraction-summary-grid" style="margin-top:1.25rem;">
+                            <div class="cs-box"><span class="cs-label"><i class="fa-solid fa-money-bill-wave"></i> Total Cost</span><span class="cs-val" id="pc-total-billed">$0.00</span></div>
+                            <div class="cs-box" style="border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.07);"><span class="cs-label"><i class="fa-solid fa-piggy-bank" style="color:#ef4444;"></i> We Withheld (Debt)</span><span class="cs-val" id="pc-total-saved" style="color:#ef4444;">$0.00</span></div>
+                            <div class="cs-box" style="border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.07);"><span class="cs-label"><i class="fa-solid fa-hand-holding-dollar" style="color:#22c55e;"></i> We Paid</span><span class="cs-val" id="pc-total-payable" style="color:#22c55e;">$0.00</span></div>
+                            <div class="cs-box" style="border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.08);"><span class="cs-label"><i class="fa-solid fa-clock" style="color:#ef4444;"></i> Outstanding Debt to Supplier</span><span class="cs-val" id="pc-savings-owed" style="color:#ef4444;">$0.00</span></div>
+                        </div>
+                        <div style="margin-top:1rem;text-align:center;">
+                            <button id="pc-settle-btn" class="btn btn-primary hidden" onclick="PurchasingModule.settleSavings()" style="background:linear-gradient(135deg,#10b981,#059669);border:none;font-size:1rem;padding:.75rem 2rem;">
+                                <i class="fa-solid fa-hand-holding-dollar"></i> Purchasing Complete — Settle Debt to Supplier
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Add Month Form -->
+                    <div class="card glass-card" style="margin-bottom:1.5rem;">
+                        <div style="padding:1rem 1.5rem;border-bottom:1px solid var(--border-color);"><h3 style="margin:0;font-size:1rem;"><i class="fa-solid fa-calendar-plus"></i> Add Monthly Purchase</h3></div>
+                        <div class="data-form">
+                            <div class="form-grid">
+                                <div class="form-group"><label><i class="fa-solid fa-calendar"></i> Month</label><input type="month" id="pm-date"></div>
+                                <div class="form-group">
+                                    <label><i class="fa-solid fa-money-bill-wave"></i> Total Monthly Cost</label>
+                                    <div class="price-currency-row">
+                                        <input type="number" id="pm-monthly-amount" step="0.01" min="0" placeholder="0.00" oninput="PurchasingModule.calcMonthSplit()">
+                                        <select id="pm-currency" class="currency-select" onchange="PurchasingModule.calcMonthSplit()"><option value="USD">$ USD</option><option value="IQD">IQD ع.د</option></select>
+                                    </div>
+                                </div>
+                                <div class="form-group"><label>Exchange Rate (Optional)</label><input type="number" id="pm-exchange-rate" step="0.01" min="1" placeholder="e.g. 1480"></div>
+                                <div class="form-group"><label><i class="fa-solid fa-piggy-bank"></i> We Withhold % (Debt)</label><input type="number" id="pm-save-pct" step="0.01" min="0" max="100" oninput="PurchasingModule.calcMonthSplit()"></div>
+                                <div class="form-group"><label>We Pay %</label><input type="number" id="pm-payable-pct" readonly style="background:var(--bg-color);cursor:not-allowed;"></div>
+                                <div class="form-group"><label><i class="fa-solid fa-note-sticky"></i> Note</label><input type="text" id="pm-note" placeholder="Optional note for this month"></div>
+                            </div>
+                            <input type="hidden" id="pm-save-amount">
+                            <input type="hidden" id="pm-payable-amount">
+                            <div class="contraction-preview-row">
+                                <div class="cp-item cp-save" style="color:#ef4444;background:rgba(239,68,68,.05);border-color:rgba(239,68,68,.2);"><i class="fa-solid fa-piggy-bank"></i><span>We Withheld (Debt):</span><strong id="pm-preview-save">$0.00</strong></div>
+                                <div class="cp-divider">+</div>
+                                <div class="cp-item cp-pay" style="color:#10b981;background:rgba(16,185,129,.05);border-color:rgba(16,185,129,.2);"><i class="fa-solid fa-hand-holding-dollar"></i><span>We Pay Upfront:</span><strong id="pm-preview-payable">$0.00</strong></div>
+                            </div>
+                            <div class="form-actions"><div></div><button class="btn btn-primary" onclick="PurchasingModule.saveMonth()"><i class="fa-solid fa-floppy-disk"></i> Save Month</button></div>
+                        </div>
+                    </div>
+
+                    <!-- Months Table -->
+                    <div class="recent-entries glass-card">
+                        <div class="card-header"><h2><i class="fa-solid fa-calendar-days"></i> Monthly Purchases</h2></div>
+                        <div class="table-responsive">
+                            <table id="pm-table">
+                                <thead><tr>
+                                    <th>#</th><th>Month</th><th>Total Cost</th><th>Split (Withheld Debt / Paid Upfront)</th><th>Debt Status</th><th>Note</th><th style="text-align:right;">Actions</th>
+                                </tr></thead>
+                                <tbody id="pm-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
