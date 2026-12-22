@@ -1,0 +1,143 @@
+/* ── Card Header & Actions ───────────────────────────────── */
+.mt-4 { margin-top: 2rem; }
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: .75rem; }
+.card-header h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; }
+.table-responsive { overflow-x: auto; }
+.dashboard-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.dashboard-actions a { text-decoration: none; }
+
+/* ── Table ───────────────────────────────────────────────── */
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .85rem .8rem; text-align: left; border-bottom: 1px solid var(--border-color); }
+th { color: var(--text-muted); font-weight: 700; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; }
+td { color: var(--text-primary); font-size: .88rem; vertical-align: top; }
+td:first-child:not([colspan]) { white-space: nowrap; }  /* keep dates and IDs on one line */
+td small { color: var(--text-muted); font-size: .78rem; display: block; margin-top: 2px; }
+tbody tr { transition: background .15s; }
+tbody tr:hover { background: var(--accent-subtle); }
+tbody tr:last-child td { border-bottom: none; }
+body.light-theme tbody tr:hover { background: rgba(59,125,245,.05); }
+
+/* ── Search ──────────────────────────────────────────────── */
+.search-container { width: 100%; }
+.search-input {
+    width: 100%; max-width: 540px;
+    background: var(--bg-secondary); border: 1.5px solid var(--border-color);
+    border-radius: 10px; padding: .7rem 1rem; color: var(--text-primary);
+    font-size: .9rem; outline: none;
+    transition: border-color .2s, box-shadow .2s, background .3s;
+}
+.search-input:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--accent-glow); background: var(--bg-elevated); }
+
+/* ── Stats Grid ──────────────────────────────────────────── */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 1.25rem; }
+/* Exactly four stats: 4 across or 2 x 2, never 3 + 1 */
+@media (min-width: 601px)  { .stats-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1360px) { .stats-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stat-card { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 1.75rem; position: relative; overflow: hidden; }
+.stat-card::after { content: ''; position: absolute; top: -30%; right: -15%; width: 120px; height: 120px; border-radius: 50%; background: var(--accent-subtle); filter: blur(30px); pointer-events: none; }
+body.light-theme .stat-card::after { background: rgba(59,125,245,.06); }
+.stat-card.sc-iqd::after  { background: rgba(245,158,11,.14); }
+.stat-card.sc-qty::after  { background: rgba(16,185,129,.14); }
+.stat-icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 700; flex-shrink: 0; }
+.stat-info { min-width: 0; }
+.stat-info h3 { font-size: .72rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; margin-bottom: .25rem; white-space: nowrap; }
+.stat-value     { font-size: 1.8rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; background: var(--grad-accent);   -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin: .2rem 0; }
+.stat-value-iqd { font-size: 1.8rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; background: var(--grad-stone);    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin: .2rem 0; }
+.stat-value-qty { font-size: 1.8rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; background: var(--grad-success);  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin: .2rem 0; }
+.stat-qty   { font-size: .8rem; color: var(--text-muted); display: block; margin-top: .2rem; }
+
+/* ── Currency Badges & Labels ────────────────────────────── */
+.iqd-badge  { color: var(--warning); font-weight: 600; display: block; margin-top: 2px; }
+.iqd-total  { display: block; font-size: .82rem; color: var(--warning); font-weight: 700; margin-top: 1px; margin-bottom: 4px; }
+.cur-tag    { font-size: .7rem; font-weight: 700; background: var(--accent-subtle); color: var(--accent-color); border-radius: 4px; padding: 1px 5px; letter-spacing: .04em; vertical-align: middle; }
+.rate-note  { font-size: .7rem; color: var(--text-muted); font-style: italic; cursor: help; display: inline-block; margin-top: 2px; }
+.muted-id   { font-size: .68rem; color: var(--text-muted); font-family: 'Courier New', monospace; letter-spacing: .04em; opacity: .6; }
+
+/* ── Date Group Separator Row ────────────────────────────── */
+.date-group-row td {
+    background: var(--accent-subtle); color: var(--accent-color);
+    font-size: .78rem; font-weight: 700; letter-spacing: .06em;
+    padding: .45rem 1rem; text-transform: uppercase;
+    border-top: 2px solid rgba(79,142,247,.25);
+    border-bottom: 1px solid rgba(79,142,247,.15);
+}
+body.light-theme .date-group-row td { background: rgba(59,125,245,.07); border-top-color: rgba(59,125,245,.2); }
+
+/* ── Pagination ──────────────────────────────────────────── */
+.pg-wrap {
+    display: flex; align-items: center; gap: .4rem;
+    padding: .85rem 0 .25rem; flex-wrap: wrap;
+}
+.pg-btn {
+    min-width: 34px; height: 34px; padding: 0 .6rem;
+    border-radius: var(--radius-md, 10px);
+    border: 1.5px solid var(--border-color);
+    background: var(--bg-elevated); color: var(--text-secondary);
+    font-family: inherit; font-size: .82rem; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    transition: all .18s cubic-bezier(.22,1,.36,1);
+}
+.pg-btn:hover:not(:disabled) {
+    background: var(--accent-subtle); border-color: var(--accent-color);
+    color: var(--accent-color);
+}
+.pg-btn.pg-active {
+    background: var(--grad-accent, linear-gradient(135deg,#4f8ef7,#7c5df9));
+    border-color: transparent; color: #fff;
+    box-shadow: 0 4px 12px var(--accent-glow);
+}
+.pg-btn:disabled { opacity: .35; cursor: default; }
+.pg-btn.pg-nav { font-size: .72rem; }
+.pg-info {
+    margin-inline-start: .5rem; font-size: .75rem;
+    color: var(--text-muted); font-weight: 500; white-space: nowrap;
+}
+body.light-theme .pg-btn { background: #fff; border-color: #e2e8f0; }
+body.light-theme .pg-btn:hover:not(:disabled) { background: var(--accent-subtle); }
+
+/* ── Mobile: Card-style table rows ───────────────────────── */
+@media (max-width: 600px) {
+    .search-input { max-width: 100%; }
+
+    /* Make each row a card */
+    table { display: block; }
+    thead { display: none; }   /* hide desktop column headers */
+    tbody { display: flex; flex-direction: column; gap: .75rem; }
+    tbody tr {
+        display: block;
+        background: var(--glass-bg);
+        border: 1.5px solid var(--glass-border);
+        border-radius: 14px;
+        padding: 1rem 1.1rem;
+        box-shadow: 0 4px 16px rgba(0,0,0,.15);
+        transition: box-shadow .2s;
+    }
+    tbody tr:hover { background: var(--glass-bg); box-shadow: 0 6px 24px rgba(0,0,0,.22); }
+    tbody tr.date-group-row { border-radius: 10px; padding: .5rem 1rem; }
+    /* Label on one side, value (and buttons) on the other */
+    td {
+        display: block; text-align: end; overflow-wrap: anywhere;
+        padding: .45rem 0; border-bottom: 1px dashed var(--border-color);
+        font-size: .85rem;
+    }
+    .rtl-layout tbody td { text-align: left; }
+    td::after { content: ''; display: block; clear: both; }
+    td .btn { margin-bottom: .3rem; }
+    td[style*="nowrap"] { white-space: normal !important; }
+    .card-header { align-items: flex-start; }
+    td:last-child { border-bottom: none; padding-bottom: 0; }
+    td:first-child { padding-top: 0; }
+    /* Use data-label for pseudo headers */
+    td::before {
+        content: attr(data-label);
+        font-size: .68rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: .07em; color: var(--text-muted);
+        float: inline-start; margin-top: .1rem; margin-inline-end: .75rem;
+    }
+    td[style*="text-align:center"]::before { display: none; }
+    body.light-theme tbody tr { background: rgba(255,255,255,.8); }
+    .stats-grid { grid-template-columns: 1fr; gap: .85rem; }
+    .stat-card  { padding: 1.1rem 1.25rem; }
+    .stat-value, .stat-value-iqd, .stat-value-qty { font-size: 1.5rem; }
+}

@@ -1,0 +1,35 @@
+/* ── Language switcher: English · کوردی · العربية ─────────── */
+/* Filled by lang.js. The branch page loads only this file and has no
+   theme variables, so every color has a fallback. */
+.lang-switch {
+    direction: ltr;   /* same order in every language */
+    display: flex; gap: 2px; padding: 3px;
+    background: var(--bg-elevated, rgba(15,28,46,.65));
+    border: 1.5px solid var(--border-color, rgba(255,255,255,.07));
+    border-radius: 10px;
+}
+.lang-switch button {
+    flex: 1 1 auto; padding: .5rem .4rem;
+    border: none; border-radius: 7px; background: none;
+    color: var(--text-secondary, #7a91b0);
+    font-family: inherit; font-size: .8rem; font-weight: 600; line-height: 1.4; white-space: nowrap;
+    cursor: pointer; transition: background .2s, color .2s;
+}
+.lang-switch button:hover { color: var(--text-primary, #e8f0fe); }
+.lang-switch button[aria-pressed="true"] {
+    background: var(--grad-accent, linear-gradient(135deg, #4f8ef7 0%, #7c5df9 100%)); color: #fff;
+}
+.lang-switch button:focus-visible { outline: 2px solid var(--accent-color, #4f8ef7); outline-offset: 2px; }
+
+/* Login card */
+.welcome-card .lang-switch { max-width: 280px; margin: 0 auto 1.75rem; }
+
+/* Phone top bar: globe button with an invisible <select> on top of it,
+   so tapping it opens the phone's own list */
+.lang-globe { position: relative; }
+.lang-globe select {
+    position: absolute; inset: 0; width: 100%; height: 100%; padding: 0;
+    opacity: 0; cursor: pointer;
+    font-size: 16px;   /* smaller text makes iPhones zoom in */
+}
+.lang-globe:focus-within { border-color: var(--accent-color); color: var(--accent-color); }

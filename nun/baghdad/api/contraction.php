@@ -1,0 +1,296 @@
+<?php
+// ============================================================
+//  baghdad/api/contraction.php — Contraction Debt Module
+//  Excel model (matches exceldebt.xlsx):
+//    Contract → many Deliveries (date, grade, m³, price, total)
+//    Contract → many Payments (date, amount, type)
+//    Debt Portion  = Total Delivered × (debt_pct / 100)
+//    Remaining     = Debt Portion − Σ Payments
+// ============================================================
+require_once __DIR__ . '/config.php';
+header('Content-Type: application/json');
+
+$action = $_GET['action'] ?? '';
+
+// ============================================================
+//  Helper: compute contract totals from DB
+// ============================================================
+function getContractTotals($db, $contractId) {
+    $d = $db->prepare("SELECT
+        SUM(quantity_m3)                            as total_m3,
+        SUM(total_amount)                           as total_amount,
+        SUM(total_amount * debt_pct   / 100)        as debt_portion,
+        SUM(total_amount * we_pay_pct / 100)        as pay_portion
+        FROM baghdad_contraction_deliveries WHERE contract_id = ?");
+    $d->execute([$contractId]);
+    $dRow = $d->fetch(PDO::FETCH_ASSOC);
+
+    $p = $db->prepare("SELECT SUM(amount_iqd) as total_paid FROM baghdad_contraction_payments WHERE contract_id = ?");
+    $p->execute([$contractId]);
+    $pRow = $p->fetch(PDO::FETCH_ASSOC);
+
+    $totalAmount  = (float)($dRow['total_amount'] ?? 0);
+    $debtPortion  = (float)($dRow['debt_portion'] ?? 0);
+    $payPortion   = (float)($dRow['pay_portion']  ?? 0);
+    $totalPaid    = (float)($pRow['total_paid']   ?? 0);
+    $remaining    = $debtPortion - $totalPaid;
+
+    return [
+        'total_m3'       => (float)($dRow['total_m3'] ?? 0),
+        'total_amount'   => $totalAmount,
+        'debt_portion'   => $debtPortion,
+        'pay_portion'    => $payPortion,
+        'total_paid'     => $totalPaid,
+        'remaining_debt' => $remaining,
+        'delivery_count' => 0,
+    ];
+}
+
+// ============================================================
+//  CONTRACTS
+// ============================================================
+if ($action === 'get_contracts') {
+    requireAuth();
+    try {
+        $stmt = $db->query("SELECT * FROM `baghdad_contraction_contracts` ORDER BY created_at DESC");
+        $contracts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($contracts as &$c) {
+            $t = getContractTotals($db, $c['id']);
+            $cnt = $db->prepare("SELECT COUNT(*) FROM baghdad_contraction_deliveries WHERE contract_id = ?");
+            $cnt->execute([$c['id']]);
+            $t['delivery_count'] = (int)$cnt->fetchColumn();
+            $c['summary'] = $t;
+        }
+
+        echo json_encode(['success' => true, 'contracts' => $contracts]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'save_contract' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireRole(['admin', 'editor']);
+    $data = json_decode(file_get_contents('php://input'), true);
+
+    if (empty($data['id']) || empty($data['company_name'])) {
+        echo json_encode(['error' => 'Missing required fields']);
+        exit;
+    }
+
+    try {
+        $stmt = $db->prepare("INSERT INTO `baghdad_contraction_contracts`
+            (id, created_at, company_name, project_name, currency, exchange_rate, we_pay_pct, debt_pct, start_date, status, note)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([
+            $data['id'],
+            $data['created_at'] ?? date('Y-m-d'),
+            $data['company_name'],
+            $data['project_name'] ?? '',
+            $data['currency'] ?? 'IQD',
+            $data['exchange_rate'] ?? 1480,
+            $data['we_pay_pct'] ?? 30,
+            $data['debt_pct'] ?? 70,
+            $data['start_date'] ?? date('Y-m-d'),
+            'active',
+            $data['note'] ?? null
+        ]);
+
+        $sn = $db->prepare("INSERT IGNORE INTO baghdad_saved_names (name) VALUES (?)");
+        $sn->execute([$data['company_name']]);
+
+        echo json_encode(['success' => true]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'delete_contract' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireRole(['admin']);
+    $data = json_decode(file_get_contents('php://input'), true);
+    try {
+        $db->prepare("DELETE FROM `baghdad_contraction_deliveries` WHERE contract_id = ?")->execute([$data['id']]);
+        $db->prepare("DELETE FROM `baghdad_contraction_payments`   WHERE contract_id = ?")->execute([$data['id']]);
+        $db->prepare("DELETE FROM `baghdad_contraction_months`     WHERE contract_id = ?")->execute([$data['id']]);
+        $db->prepare("DELETE FROM `baghdad_contraction_contracts`  WHERE id = ?")->execute([$data['id']]);
+        echo json_encode(['success' => true]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'update_contract_status' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireRole(['admin', 'editor']);
+    $data = json_decode(file_get_contents('php://input'), true);
+    try {
+        $db->prepare("UPDATE `baghdad_contraction_contracts` SET status = ? WHERE id = ?")->execute([$data['status'], $data['id']]);
+        echo json_encode(['success' => true]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+// ============================================================
+//  DELIVERIES
+// ============================================================
+if ($action === 'get_deliveries') {
+    requireAuth();
+    $contractId = $_GET['contract_id'] ?? '';
+    try {
+        $stmt = $db->prepare("SELECT * FROM `baghdad_contraction_deliveries` WHERE contract_id = ? ORDER BY entry_date ASC, id ASC");
+        $stmt->execute([$contractId]);
+        $deliveries = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $totals = getContractTotals($db, $contractId);
+        $totals['delivery_count'] = count($deliveries);
+        echo json_encode(['success' => true, 'deliveries' => $deliveries, 'totals' => $totals]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'save_delivery' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireRole(['admin', 'editor']);
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (empty($data['id']) || empty($data['contract_id'])) {
+        echo json_encode(['error' => 'Missing required fields']); exit;
+    }
+    try {
+        $qty   = (float)($data['quantity_m3'] ?? 0);
+        $price = (float)($data['unit_price']  ?? 0);
+        $total = $qty * $price;
+        $sp = (float)($data['we_pay_pct'] ?? 30);
+        $dp = (float)($data['debt_pct']  ?? (100 - $sp));
+        $stmt = $db->prepare("INSERT INTO `baghdad_contraction_deliveries`
+            (id, contract_id, entry_date, grade, quantity_m3, unit_price, total_amount, we_pay_pct, debt_pct, currency, note)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([
+            $data['id'],
+            $data['contract_id'],
+            $data['entry_date'] ?? date('Y-m-d'),
+            $data['grade'] ?? '',
+            $qty,
+            $price,
+            $total,
+            $sp,
+            $dp,
+            $data['currency'] ?? 'IQD',
+            $data['note'] ?? null
+        ]);
+        echo json_encode(['success' => true, 'total_amount' => $total]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'update_delivery' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireRole(['admin', 'editor']);
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (empty($data['id']) || empty($data['contract_id'])) {
+        echo json_encode(['error' => 'Missing required fields']); exit;
+    }
+    try {
+        $find = $db->prepare("SELECT 1 FROM `baghdad_contraction_deliveries` WHERE id = ? AND contract_id = ?");
+        $find->execute([$data['id'], $data['contract_id']]);
+        if (!$find->fetchColumn()) {
+            echo json_encode(['error' => 'Delivery not found']); exit;
+        }
+        $qty   = (float)($data['quantity_m3'] ?? 0);
+        $price = (float)($data['unit_price']  ?? 0);
+        $total = $qty * $price;
+        $sp = (float)($data['we_pay_pct'] ?? 30);
+        $dp = (float)($data['debt_pct']  ?? (100 - $sp));
+        $db->prepare("UPDATE `baghdad_contraction_deliveries`
+            SET entry_date = ?, grade = ?, quantity_m3 = ?, unit_price = ?, total_amount = ?, we_pay_pct = ?, debt_pct = ?, currency = ?, note = ?
+            WHERE id = ? AND contract_id = ?")
+           ->execute([
+               $data['entry_date'] ?? date('Y-m-d'), $data['grade'] ?? '', $qty, $price, $total, $sp, $dp,
+               $data['currency'] ?? 'IQD', $data['note'] ?? null, $data['id'], $data['contract_id']
+           ]);
+        echo json_encode(['success' => true, 'total_amount' => $total]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'delete_delivery' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireRole(['admin', 'editor']);
+    $data = json_decode(file_get_contents('php://input'), true);
+    try {
+        $db->prepare("DELETE FROM `baghdad_contraction_deliveries` WHERE id = ?")->execute([$data['id']]);
+        echo json_encode(['success' => true]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+// ============================================================
+//  PAYMENTS
+// ============================================================
+if ($action === 'get_payments') {
+    requireAuth();
+    $contractId = $_GET['contract_id'] ?? '';
+    try {
+        $stmt = $db->prepare("SELECT * FROM `baghdad_contraction_payments` WHERE contract_id = ? ORDER BY entry_date ASC, id ASC");
+        $stmt->execute([$contractId]);
+        $payments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        echo json_encode(['success' => true, 'payments' => $payments]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'save_payment' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireRole(['admin', 'editor']);
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (empty($data['id']) || empty($data['contract_id'])) {
+        echo json_encode(['error' => 'Missing required fields']); exit;
+    }
+    try {
+        $amtLocal = (float)($data['amount_local'] ?? 0);
+        $rate     = (float)($data['exchange_rate'] ?? 1);
+        $cur      = $data['currency'] ?? 'IQD';
+        $amtIqd   = ($cur === 'USD') ? $amtLocal * $rate : $amtLocal;
+
+        $stmt = $db->prepare("INSERT INTO `baghdad_contraction_payments`
+            (id, contract_id, entry_date, amount_local, currency, exchange_rate, amount_iqd, pay_type, note)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([
+            $data['id'],
+            $data['contract_id'],
+            $data['entry_date'] ?? date('Y-m-d'),
+            $amtLocal,
+            $cur,
+            $rate,
+            $amtIqd,
+            $data['pay_type'] ?? 'cash',
+            $data['note'] ?? null
+        ]);
+        echo json_encode(['success' => true, 'amount_iqd' => $amtIqd]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'delete_payment' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireRole(['admin', 'editor']);
+    $data = json_decode(file_get_contents('php://input'), true);
+    try {
+        $db->prepare("DELETE FROM `baghdad_contraction_payments` WHERE id = ?")->execute([$data['id']]);
+        echo json_encode(['success' => true]);
+    } catch (Exception $e) {
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+echo json_encode(['error' => 'Invalid contraction action: ' . htmlspecialchars($action)]);

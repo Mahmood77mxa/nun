@@ -1,0 +1,147 @@
+/* ── Form Grid & Groups ──────────────────────────────────── */
+/* Columns follow the width of the card (not the window): up to 4 across, and
+   fewer as space runs out, so fields can never be pushed outside the card. */
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(210px, (100% - 4.5rem) / 4)), 1fr));
+    gap: 1.25rem 1.5rem;
+}
+.form-grid-single { grid-template-columns: minmax(0, 1fr); }
+.form-grid > *, .form-group > *, .form-pair > * { min-width: 0; }
+.form-group { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
+.form-group input, .form-group select, .form-group textarea { width: 100%; min-width: 0; max-width: 100%; }
+.position-relative { position: relative; }
+
+/* Two short fields side by side inside one group */
+.form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: end; }
+.form-pair > div { display: flex; flex-direction: column; gap: .45rem; }
+
+/* Two form cards side by side, stacked when there is no room for both */
+.form-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+.form-columns > * { min-width: 0; }
+
+/* Title row at the top of a form card, aligned with the fields below it */
+.card-form-head {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem;
+    padding-bottom: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color);
+}
+
+/* Keep the inputs of a row level even when one label wraps to two lines:
+   label / control / extras of every group share the same grid rows. */
+@supports (grid-template-rows: subgrid) {
+    .form-grid:not(.form-grid-single) { row-gap: 0; margin-bottom: -1.25rem; }
+    .form-grid:not(.form-grid-single) > * { grid-row: span 4; }
+    .form-grid:not(.form-grid-single) > .form-group {
+        display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+        row-gap: 0; padding-bottom: 1.25rem;
+    }
+    .form-grid:not(.form-grid-single) > .form-group > label:first-child { align-self: end; margin-bottom: .45rem; }
+}
+
+label { font-size: .8rem; font-weight: 600; color: var(--text-secondary); letter-spacing: .03em; text-transform: uppercase; }
+
+input, select {
+    background: var(--bg-secondary); border: 1.5px solid var(--border-color);
+    border-radius: 10px; padding: .75rem 1rem; color: var(--text-primary);
+    font-family: inherit; font-size: .95rem; outline: none; min-width: 0; max-width: 100%;
+    transition: border-color .2s, box-shadow .2s, background .3s;
+}
+input:focus, select:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--accent-glow); background: var(--bg-elevated); }
+input::placeholder { color: var(--text-muted); }
+select option { background: var(--bg-elevated); color: var(--text-primary); }
+
+/* ── Autocomplete Suggestions ────────────────────────────── */
+.suggestions-list {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+    background: var(--bg-elevated); border: 1.5px solid var(--border-color);
+    border-radius: 12px; max-height: 180px; overflow-y: auto;
+    z-index: 20; list-style: none; box-shadow: 0 12px 30px rgba(0,0,0,.35);
+    animation: dropIn .15s ease;
+}
+.suggestions-list.hidden { display: none; }
+@keyframes dropIn { from { opacity:0; transform: translateY(-6px); } to { opacity:1; transform: translateY(0); } }
+.suggestions-list li { padding: .7rem 1rem; cursor: pointer; font-size: .9rem; transition: background .15s, color .15s; border-bottom: 1px solid var(--border-color); }
+.suggestions-list li:last-child { border-bottom: none; }
+.suggestions-list li:hover { background: var(--accent-subtle); color: var(--accent-color); }
+
+/* ── Form Actions & Live Preview ─────────────────────────── */
+.form-actions {
+    margin-top: 2rem; display: flex; justify-content: space-between;
+    align-items: center; border-top: 1px solid var(--border-color);
+    padding-top: 1.5rem; flex-wrap: wrap; gap: 1rem;
+}
+.total-preview { display: flex; align-items: baseline; gap: .5rem; font-size: .95rem; color: var(--text-secondary); font-weight: 500; }
+.total-preview strong {
+    font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em;
+    background: var(--grad-accent); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.form-actions > .btn:only-child { margin-inline-start: auto; }
+.preview-alt { font-size: .88rem; color: var(--warning); font-weight: 600; opacity: .85; }
+
+/* ── Currency Inputs ─────────────────────────────────────── */
+.price-currency-row { display: flex; gap: .5rem; align-items: center; }
+.price-currency-row input { flex: 1 1 0; min-width: 0; }
+.form-group .price-currency-row input { width: auto; }
+.currency-select {
+    width: 102px; flex-shrink: 0; background: var(--bg-elevated);
+    border: 1.5px solid var(--border-color); border-radius: 10px;
+    padding: .72rem .6rem; color: var(--text-primary);
+    font-size: .88rem; font-weight: 600; cursor: pointer;
+    transition: border-color .2s, box-shadow .2s;
+}
+.currency-select:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--accent-glow); outline: none; }
+.form-group .currency-select { width: 102px; }
+.form-group > .currency-select, .form-pair .currency-select { width: 100%; }
+
+/* ── Exchange Rate Widget ────────────────────────────────── */
+.exchange-rate-box {
+    display: flex; align-items: center; gap: .5rem;
+    padding: .65rem 1.25rem; margin: 0 .75rem .75rem;
+    border-radius: 10px; background: var(--accent-subtle);
+    border: 1px solid rgba(79,142,247,.2);
+    font-size: .78rem; font-weight: 600; color: var(--text-secondary);
+}
+.exchange-rate-box .rate-input {
+    width: 72px; padding: .3rem .5rem; font-size: .82rem;
+    border-radius: 7px; border: 1.5px solid var(--border-color);
+    background: var(--bg-elevated); color: var(--text-primary); text-align: center;
+}
+.exchange-rate-box .rate-input:focus { border-color: var(--accent-color); outline: none; box-shadow: 0 0 0 2px var(--accent-glow); }
+
+/* ── Dimension Calculator ────────────────────────────────── */
+.dim-calc-toggle {
+    display: inline-flex; align-items: center; gap: .4rem;
+    margin-top: .5rem; font-size: .78rem; font-weight: 600;
+    color: var(--accent-color); cursor: pointer; padding: .3rem .7rem;
+    border-radius: 8px; border: 1.5px solid var(--accent-color);
+    background: var(--accent-subtle); transition: all .2s ease;
+    user-select: none; width: fit-content;
+}
+.dim-calc-toggle:hover { background: var(--accent-color); color: #fff; }
+.dim-calc-panel { margin-top: .75rem; padding: 1rem 1.1rem; background: var(--bg-elevated); border: 1.5px solid var(--border-color); border-radius: 12px; animation: dropIn .2s ease; }
+.dim-row  { display: flex; align-items: flex-end; gap: .6rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.dim-field { display: flex; flex-direction: column; gap: .3rem; flex: 1; min-width: 80px; }
+.dim-field label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.dim-field input  { padding: .55rem .75rem; font-size: .88rem; border-radius: 8px; background: var(--bg-secondary); }
+.dim-x     { font-size: 1.1rem; font-weight: 700; color: var(--text-muted); padding-bottom: .45rem; flex-shrink: 0; }
+.dim-use-btn { margin-top: .25rem; font-size: .78rem; padding: .4rem .9rem; }
+body.light-theme .dim-calc-panel { box-shadow: 0 2px 12px rgba(15,28,46,.06); }
+
+/* ── Mobile Form Improvements ─────────────────────────── */
+@media (max-width: 600px) {
+    input, select {
+        padding: .82rem 1rem; font-size: 1rem; /* bigger tap targets */
+        border-radius: 12px;
+    }
+    .form-actions {
+        flex-direction: column; align-items: stretch; gap: .75rem;
+        margin-top: 1.5rem; padding-top: 1.25rem;
+    }
+    .form-actions .btn { width: 100%; justify-content: center; padding: .9rem; font-size: 1rem; }
+    .total-preview { justify-content: center; }
+    .total-preview strong { font-size: 1.5rem; }
+    .price-currency-row { gap: .4rem; }
+    .currency-select { width: 90px; padding: .8rem .5rem; }
+    .glass-card { padding: 1.25rem; border-radius: 16px; }
+    .exchange-rate-box { margin: 0 .5rem .5rem; }
+}
